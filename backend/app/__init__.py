@@ -22,9 +22,13 @@ def create_app(config_name=None):
     if not config_name:
         config_name = os.environ.get("FLASK_ENV", "development")
 
-    app = Flask(__name__, instance_relative_config=True)
+    instance_path = "/tmp/instance" if os.environ.get("VERCEL") else None
+    app = Flask(__name__, instance_relative_config=True, instance_path=instance_path)
     cfg = config_by_name.get(config_name, config_by_name["development"])
     app.config.from_object(cfg)
+
+    if os.environ.get("VERCEL") and not os.environ.get("UPLOAD_FOLDER"):
+        app.config["UPLOAD_FOLDER"] = "/tmp/uploads"
 
     os.makedirs(app.instance_path, exist_ok=True)
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
