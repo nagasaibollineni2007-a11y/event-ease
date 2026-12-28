@@ -1,0 +1,20 @@
+{
+  "brand": "EVENT EASE",
+  "tagline": "One Platform for Every Event Need",
+  "nav": {
+    "exploreServices": "Explore Services",
+    "rentAndBuy": "Rent & Buy",
+    "compare": "Compare",
+    "login": "Login",
+    "registerCustomer": "Register as Customer",
+    "registerVendor": "Register as Vendor",
+    "dashboard": "Dashboard",
+    "logout": "Logout"
+  },
+  "hero": {
+    "title": "Plan, Book & Rent Everything for Your Dream Event",
+    "subtitle": "Discover verified caterers, decorators, photographers, halls, and rent event equipment on one trusted marketplace.",
+    "searchPlaceholder": "Search services, vendors, or city...",
+    "searchBtn": "Search"
+  }
+}
