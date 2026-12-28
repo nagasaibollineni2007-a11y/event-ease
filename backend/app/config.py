@@ -1,4 +1,5 @@
 import os
+import tempfile
 from datetime import timedelta
 
 
@@ -71,8 +72,10 @@ class TestingConfig(BaseConfig):
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or "sqlite:////tmp/event_ease.db"
-    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "/tmp/uploads")
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or (
+        f"sqlite:///{os.path.join(tempfile.gettempdir(), 'event_ease.db')}"
+    )
+    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", os.path.join(tempfile.gettempdir(), "uploads"))
     DEV_OTP_MODE = os.environ.get("DEV_OTP_MODE", "false").lower() == "true"
     DEV_PAYMENT_MODE = False
 

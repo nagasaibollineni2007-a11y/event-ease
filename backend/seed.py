@@ -1,4 +1,4 @@
- """
+"""
 Seeds Event Ease with all 20 service categories, 15 rental categories,
 and clearly labelled demo marketplace listings for local development.
 Admin accounts are NOT seeded with hardcoded passwords here; use `flask create-admin`.
