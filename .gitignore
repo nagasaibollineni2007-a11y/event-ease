@@ -29,6 +29,7 @@ htmlcov/
 node_modules/
 frontend/dist/
 frontend/build/
+.vercel/
 .DS_Store
 Thumbs.db
 npm-debug.log*
@@ -41,3 +42,6 @@ pnpm-debug.log*
 .idea/
 *.swp
 *.swo
+
+.vercel
+.env*
