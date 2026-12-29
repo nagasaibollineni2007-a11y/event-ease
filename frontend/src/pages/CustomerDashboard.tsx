@@ -116,70 +116,152 @@ const CustomerOverview: React.FC = () => {
 
 const CustomerBookings: React.FC = () => {
   const [bookings, setBookings] = useState<any[]>([]);
+  const [selected, setSelected] = useState<any | null>(null);
+  const [payMsg, setPayMsg] = useState('');
+  const [payErr, setPayErr] = useState('');
+
   const load = () => api.get('/customer/bookings').then((r) => setBookings(r.data.bookings));
   useEffect(() => { load(); }, []);
+
+  const openDetails = async (id: number) => {
+    setPayMsg('');
+    setPayErr('');
+    const res = await api.get(`/customer/bookings/${id}`);
+    setSelected(res.data.booking);
+  };
 
   const cancel = async (id: number) => {
     await api.post(`/customer/bookings/${id}/cancel`, { reason: 'Cancelled by customer' });
     load();
+    if (selected?.id === id) openDetails(id);
+  };
+
+  const initiatePayment = async (bookingId: number, paymentType: 'ADVANCE' | 'FULL') => {
+    setPayMsg('');
+    setPayErr('');
+    try {
+      const amount = paymentType === 'ADVANCE' ? Math.round((selected.total_amount - selected.paid_amount) * 0.5) : selected.total_amount - selected.paid_amount;
+      const res = await api.post('/customer/payments/create-order', { booking_id: bookingId, amount, payment_type: paymentType });
+      setPayMsg(`Payment order ${res.data.razorpay_order_id} created. Complete checkout in Razorpay.`);
+    } catch (err: any) {
+      setPayErr(err.response?.data?.error || 'Could not initiate payment.');
+    }
   };
 
   return (
-    <div className="card overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50">
-          <tr>
-            <th className="p-4">Booking ID</th>
-            <th className="p-4">Vendor</th>
-            <th className="p-4">Event</th>
-            <th className="p-4">Total</th>
-            <th className="p-4">Status</th>
-            <th className="p-4">Action</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {bookings.map((b) => (
-            <tr key={b.id}>
-              <td className="p-4 font-bold">{b.booking_code}</td>
-              <td className="p-4">{b.vendor_name}</td>
-              <td className="p-4">{b.event_type} ({b.event_date})</td>
-              <td className="p-4 font-semibold">&#8377;{b.total_amount}</td>
-              <td className="p-4"><StatusBadge status={b.status} /></td>
-              <td className="p-4 space-x-2">
-                <button
-                  onClick={() => {
-                    const text = [
-                      `EVENT EASE - BOOKING RECEIPT`,
-                      `Booking Code: ${b.booking_code}`,
-                      `Vendor: ${b.vendor_name}`,
-                      `Event: ${b.event_type} (${b.event_date})`,
-                      `Location: ${b.event_location}`,
-                      `Status: ${b.status}`,
-                      `Total: INR ${b.total_amount}`,
-                      `Notes: ${b.special_instructions || 'None'}`,
-                    ].join('\n');
-                    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `${b.booking_code}.txt`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                  className="text-xs font-semibold text-slate-700 hover:underline"
-                >
-                  Save Receipt
-                </button>
-                {['PENDING', 'ACCEPTED', 'CONFIRMED'].includes(b.status) && (
-                  <button onClick={() => cancel(b.id)} className="text-xs font-semibold text-rose-600 hover:underline">
-                    Cancel
-                  </button>
-                )}
-              </td>
+    <div className="space-y-6">
+      <div className="card overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50">
+            <tr>
+              <th className="p-4">Booking ID</th>
+              <th className="p-4">Vendor</th>
+              <th className="p-4">Event</th>
+              <th className="p-4">Total</th>
+              <th className="p-4">Status</th>
+              <th className="p-4">Action</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {bookings.length === 0 ? (
+              <tr><td colSpan={6} className="p-8 text-center text-slate-500">No bookings yet. Explore services or rentals to create one!</td></tr>
+            ) : (
+              bookings.map((b) => (
+                <tr key={b.id}>
+                  <td className="p-4 font-bold">{b.booking_code}</td>
+                  <td className="p-4">{b.vendor_name}</td>
+                  <td className="p-4">{b.event_type} ({b.event_date})</td>
+                  <td className="p-4 font-semibold">&#8377;{b.total_amount}</td>
+                  <td className="p-4"><StatusBadge status={b.status} /></td>
+                  <td className="p-4 space-x-2">
+                    <button onClick={() => openDetails(b.id)} className="btn-secondary text-xs py-1 px-2.5">
+                      Details / Pay
+                    </button>
+                    <button
+                      onClick={() => {
+                        const text = [
+                          `EVENT EASE - BOOKING RECEIPT`,
+                          `Booking Code: ${b.booking_code}`,
+                          `Vendor: ${b.vendor_name}`,
+                          `Event: ${b.event_type} (${b.event_date})`,
+                          `Location: ${b.event_location}`,
+                          `Status: ${b.status}`,
+                          `Total: INR ${b.total_amount}`,
+                          `Paid: INR ${b.paid_amount}`,
+                          `Notes: ${b.special_instructions || 'None'}`,
+                        ].join('\n');
+                        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `${b.booking_code}.txt`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                      className="text-xs font-semibold text-slate-700 hover:underline"
+                    >
+                      Save Receipt
+                    </button>
+                    {['PENDING', 'ACCEPTED', 'CONFIRMED'].includes(b.status) && (
+                      <button onClick={() => cancel(b.id)} className="text-xs font-semibold text-rose-600 hover:underline">
+                        Cancel
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {selected && (
+        <div className="card border-brand-300 p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">Booking {selected.booking_code}</h3>
+              <p className="text-xs text-slate-500">{selected.vendor_name} · {selected.event_type} on {selected.event_date} · {selected.event_location}</p>
+            </div>
+            <button onClick={() => setSelected(null)} className="text-xs font-semibold text-slate-500">Close</button>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl bg-slate-50 p-4 text-xs space-y-1.5">
+              <p className="font-bold text-slate-800">Items &amp; Cost Breakdown</p>
+              {(selected.items || []).map((it: any) => (
+                <div key={it.id} className="flex justify-between">
+                  <span>{it.title} &times; {it.quantity} ({it.rental_days}d)</span>
+                  <strong>&#8377;{it.total_price}</strong>
+                </div>
+              ))}
+              <div className="border-t pt-1.5 flex justify-between"><span>Subtotal:</span><span>&#8377;{selected.subtotal}</span></div>
+              <div className="flex justify-between"><span>Delivery:</span><span>&#8377;{selected.delivery_charge}</span></div>
+              <div className="flex justify-between"><span>Security Deposit:</span><span>&#8377;{selected.security_deposit}</span></div>
+              <div className="border-t pt-1.5 flex justify-between text-sm font-extrabold"><span>Total:</span><span>&#8377;{selected.total_amount} (Paid: &#8377;{selected.paid_amount})</span></div>
+            </div>
+
+            <div className="rounded-xl bg-slate-50 p-4 text-xs space-y-1.5">
+              <p className="font-bold text-slate-800">Status Timeline</p>
+              {(selected.history || []).map((h: any) => (
+                <div key={h.id} className="flex justify-between">
+                  <span><strong>{h.to_status}</strong>{h.note ? ` — ${h.note}` : ''}</span>
+                  <span className="text-slate-400">{new Date(h.created_at).toLocaleDateString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {payErr && <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">{payErr}</div>}
+          {payMsg && <div className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700">{payMsg}</div>}
+
+          {selected.total_amount > selected.paid_amount && !['CANCELLED', 'REJECTED', 'EXPIRED'].includes(selected.status) && (
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => initiatePayment(selected.id, 'ADVANCE')} className="btn-secondary text-xs">Pay 50% Advance</button>
+              <button onClick={() => initiatePayment(selected.id, 'FULL')} className="btn-primary text-xs">Pay Full Balance (&#8377;{(selected.total_amount - selected.paid_amount).toFixed(2)})</button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -518,12 +600,28 @@ const CustomerReviews: React.FC = () => {
 
       <div className="card p-6 space-y-3">
         <h2 className="text-lg font-bold">My Reviews</h2>
-        {reviews.map((r) => (
-          <div key={r.id} className="border-b pb-3 text-sm">
-            <div className="flex justify-between"><strong>{r.vendor_name}</strong><span>{r.rating} ★</span></div>
-            <p className="mt-1 text-slate-600">{r.comment}</p>
-          </div>
-        ))}
+        {reviews.length === 0 ? (
+          <p className="text-sm text-slate-500">No reviews submitted yet.</p>
+        ) : (
+          reviews.map((r) => (
+            <div key={r.id} className="border-b pb-3 text-sm">
+              <div className="flex justify-between">
+                <strong>{r.vendor_name}</strong>
+                <span>{r.rating} ★</span>
+              </div>
+              <p className="mt-1 text-slate-600">{r.comment}</p>
+              <button
+                onClick={async () => {
+                  await api.post(`/customer/reviews/${r.id}/report`, { reason: 'Flagged for moderation' });
+                  load();
+                }}
+                className="mt-1 text-[11px] font-semibold text-slate-400 hover:text-rose-600"
+              >
+                {r.is_reported ? 'Reported' : 'Report Review'}
+              </button>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
@@ -541,24 +639,54 @@ const CustomerProfileAndAddresses: React.FC<{ mode: 'profile' | 'addresses' }> =
   };
   useEffect(() => { load(); }, []);
 
+  const [pwdForm, setPwdForm] = useState({ current_password: '', new_password: '', confirm_password: '' });
+  const [pwdMsg, setPwdMsg] = useState('');
+  const [pwdErr, setPwdErr] = useState('');
+
   if (mode === 'profile') {
     return (
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          await api.put('/customer/profile', profile);
-          setMsg('Profile updated.');
-        }}
-        className="card max-w-xl p-6 space-y-3"
-      >
-        <h2 className="text-lg font-bold">My Profile</h2>
-        {msg && <div className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700">{msg}</div>}
-        <input placeholder="Full Name" value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} className="input-field" />
-        <input placeholder="City" value={profile.city} onChange={(e) => setProfile({ ...profile, city: e.target.value })} className="input-field" />
-        <input placeholder="State" value={profile.state} onChange={(e) => setProfile({ ...profile, state: e.target.value })} className="input-field" />
-        <input placeholder="Pincode" value={profile.pincode} onChange={(e) => setProfile({ ...profile, pincode: e.target.value })} className="input-field" />
-        <button type="submit" className="btn-primary">Save Profile</button>
-      </form>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await api.put('/customer/profile', profile);
+            setMsg('Profile updated.');
+          }}
+          className="card p-6 space-y-3"
+        >
+          <h2 className="text-lg font-bold">My Profile</h2>
+          {msg && <div className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700">{msg}</div>}
+          <input placeholder="Full Name" value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} className="input-field" />
+          <input placeholder="City" value={profile.city} onChange={(e) => setProfile({ ...profile, city: e.target.value })} className="input-field" />
+          <input placeholder="State" value={profile.state} onChange={(e) => setProfile({ ...profile, state: e.target.value })} className="input-field" />
+          <input placeholder="Pincode" value={profile.pincode} onChange={(e) => setProfile({ ...profile, pincode: e.target.value })} className="input-field" />
+          <button type="submit" className="btn-primary">Save Profile</button>
+        </form>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setPwdMsg('');
+            setPwdErr('');
+            try {
+              await api.post('/auth/change-password', pwdForm);
+              setPwdMsg('Password changed successfully.');
+              setPwdForm({ current_password: '', new_password: '', confirm_password: '' });
+            } catch (err: any) {
+              setPwdErr(err.response?.data?.error || 'Could not change password.');
+            }
+          }}
+          className="card p-6 space-y-3 h-fit"
+        >
+          <h2 className="text-lg font-bold">Change Password</h2>
+          {pwdErr && <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{pwdErr}</div>}
+          {pwdMsg && <div className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700">{pwdMsg}</div>}
+          <input type="password" required placeholder="Current Password" value={pwdForm.current_password} onChange={(e) => setPwdForm({ ...pwdForm, current_password: e.target.value })} className="input-field" />
+          <input type="password" required placeholder="New Password" value={pwdForm.new_password} onChange={(e) => setPwdForm({ ...pwdForm, new_password: e.target.value })} className="input-field" />
+          <input type="password" required placeholder="Confirm New Password" value={pwdForm.confirm_password} onChange={(e) => setPwdForm({ ...pwdForm, confirm_password: e.target.value })} className="input-field" />
+          <button type="submit" className="btn-secondary">Update Password</button>
+        </form>
+      </div>
     );
   }
 

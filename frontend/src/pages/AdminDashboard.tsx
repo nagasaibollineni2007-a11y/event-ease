@@ -180,22 +180,64 @@ const AdminCategories: React.FC = () => {
   );
 };
 
-const AdminSimpleTable: React.FC<{ endpoint: string; dataKey: string; title: string }> = ({ endpoint, dataKey, title }) => {
+const AdminSimpleTable: React.FC<{
+  endpoint: string;
+  dataKey: string;
+  title: string;
+  deletePrefix?: string;
+  toggleReviewHide?: boolean;
+}> = ({ endpoint, dataKey, title, deletePrefix, toggleReviewHide }) => {
   const [rows, setRows] = useState<any[]>([]);
   const load = () => api.get(endpoint).then((r) => setRows(r.data[dataKey]));
   useEffect(() => { load(); }, [endpoint]);
   return (
     <div className="card p-6 space-y-3">
       <h2 className="text-lg font-bold">{title} ({rows.length})</h2>
-      {rows.map((item) => (
-        <div key={item.id} className="flex items-center justify-between border-b pb-2 text-sm">
-          <div>
-            <p className="font-bold">{item.name || item.booking_code || item.transaction_id || item.ticket_code || item.action || item.comment}</p>
-            <p className="text-xs text-slate-500">{item.vendor_name || item.user_email || item.admin_email || item.category_name || ''}</p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-slate-500">No records found.</p>
+      ) : (
+        rows.map((item) => (
+          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 text-sm">
+            <div>
+              <p className="font-bold">
+                {item.name || item.booking_code || item.transaction_id || item.ticket_code || item.action || item.comment}
+              </p>
+              <p className="text-xs text-slate-500">
+                {item.vendor_name || item.user_email || item.admin_email || item.category_name || ''}
+                {item.total_amount !== undefined ? ` · ₹${item.total_amount}` : ''}
+                {item.starting_price !== undefined ? ` · ₹${item.starting_price}` : ''}
+                {item.rental_price !== undefined ? ` · ₹${item.rental_price}/day` : ''}
+                {item.is_reported ? ' · REPORTED' : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {item.status && <StatusBadge status={item.status} />}
+              {deletePrefix && (
+                <button
+                  onClick={async () => {
+                    await api.delete(`${deletePrefix}/${item.id}`);
+                    load();
+                  }}
+                  className="text-xs font-semibold text-rose-600 hover:underline"
+                >
+                  Remove
+                </button>
+              )}
+              {toggleReviewHide && (
+                <button
+                  onClick={async () => {
+                    await api.post(`/admin/reviews/${item.id}/toggle-hide`);
+                    load();
+                  }}
+                  className="btn-secondary text-xs py-1 px-2.5"
+                >
+                  {item.is_hidden ? 'Unhide' : 'Hide'}
+                </button>
+              )}
+            </div>
           </div>
-          {item.status && <StatusBadge status={item.status} />}
-        </div>
-      ))}
+        ))
+      )}
     </div>
   );
 };
@@ -233,13 +275,13 @@ export const AdminDashboard: React.FC = () => (
       <Route path="customers" element={<AdminCustomers />} />
       <Route path="vendors" element={<AdminVendors />} />
       <Route path="verification" element={<AdminVendors pendingOnly />} />
-      <Route path="services" element={<AdminSimpleTable endpoint="/admin/services" dataKey="services" title="All Services" />} />
-      <Route path="products" element={<AdminSimpleTable endpoint="/admin/products" dataKey="products" title="All Rental Products" />} />
+      <Route path="services" element={<AdminSimpleTable endpoint="/admin/services" dataKey="services" title="All Services" deletePrefix="/admin/services" />} />
+      <Route path="products" element={<AdminSimpleTable endpoint="/admin/products" dataKey="products" title="All Rental Products" deletePrefix="/admin/products" />} />
       <Route path="categories" element={<AdminCategories />} />
       <Route path="bookings" element={<AdminSimpleTable endpoint="/admin/bookings" dataKey="bookings" title="Platform Bookings" />} />
       <Route path="transactions" element={<AdminSimpleTable endpoint="/admin/transactions" dataKey="payments" title="Payment Transactions" />} />
       <Route path="tickets" element={<AdminTickets />} />
-      <Route path="reviews" element={<AdminSimpleTable endpoint="/admin/reviews" dataKey="reviews" title="Customer Reviews" />} />
+      <Route path="reviews" element={<AdminSimpleTable endpoint="/admin/reviews" dataKey="reviews" title="Customer Reviews" toggleReviewHide />} />
       <Route path="logs" element={<AdminSimpleTable endpoint="/admin/logs" dataKey="logs" title="Admin Activity Logs" />} />
     </Routes>
   </DashboardShell>
