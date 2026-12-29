@@ -12,6 +12,7 @@ import {
   PlusCircle,
   Star,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import api from '../services/api';
 import { DashboardShell, NavItem } from '../components/DashboardShell';
 import { StatusBadge } from '../components/StatusBadge';
@@ -544,9 +545,21 @@ const VendorBookings: React.FC = () => {
       {selected && (
         <form onSubmit={saveBookingDetails} className="card border-brand-300 p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">Booking Details: {selected.booking_code}</h3>
-              <p className="text-xs text-slate-500">Customer: {selected.customer_name} · Event: {selected.event_type} ({selected.event_date})</p>
+            <div className="flex items-center gap-3">
+              <div className="rounded-lg border border-slate-200 bg-white p-1.5">
+                <QRCodeSVG
+                  value={JSON.stringify({
+                    code: selected.booking_code,
+                    status: selected.status,
+                    date: selected.event_date,
+                  })}
+                  size={56}
+                />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Booking Details: {selected.booking_code}</h3>
+                <p className="text-xs text-slate-500">Customer: {selected.customer_name} · Event: {selected.event_type} ({selected.event_date})</p>
+              </div>
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={() => downloadBookingReceipt(selected)} className="btn-secondary text-xs">

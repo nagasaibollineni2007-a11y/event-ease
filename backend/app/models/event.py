@@ -24,6 +24,9 @@ class Event(TimestampMixin, db.Model):
     expenses = db.relationship(
         "EventExpense", back_populates="event", cascade="all, delete-orphan"
     )
+    guests = db.relationship(
+        "EventGuest", back_populates="event", cascade="all, delete-orphan"
+    )
     bookings = db.relationship("Booking", back_populates="event")
 
     def to_dict(self):
@@ -48,6 +51,7 @@ class Event(TimestampMixin, db.Model):
             "notes": self.notes,
             "tasks": [t.to_dict() for t in self.tasks],
             "expenses": [e.to_dict() for e in self.expenses],
+            "guests": [g.to_dict() for g in self.guests],
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
@@ -100,4 +104,27 @@ class EventExpense(TimestampMixin, db.Model):
             "amount": self.amount,
             "booking_id": self.booking_id,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class EventGuest(TimestampMixin, db.Model):
+    __tablename__ = "event_guests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(
+        db.Integer, db.ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name = db.Column(db.String(150), nullable=False)
+    contact = db.Column(db.String(150), nullable=True)
+    rsvp_status = db.Column(db.String(30), default="INVITED", nullable=False)
+
+    event = db.relationship("Event", back_populates="guests")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "event_id": self.event_id,
+            "name": self.name,
+            "contact": self.contact,
+            "rsvp_status": self.rsvp_status,
         }

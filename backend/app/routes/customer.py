@@ -12,6 +12,7 @@ from app.models import (
     CustomerProfile,
     Event,
     EventExpense,
+    EventGuest,
     EventTask,
     Notification,
     Payment,
@@ -84,6 +85,8 @@ def overview():
         .all()
     )
 
+    completed_spend = sum(b.total_amount for b in bookings if b.status == BookingStatus.COMPLETED)
+
     return jsonify(
         {
             "upcoming_events": [e.to_dict() for e in upcoming_events],
@@ -93,6 +96,8 @@ def overview():
                 "completed_bookings": completed_count,
                 "wishlist_count": len(wl.items),
                 "unread_notifications": unread_notifs,
+                "loyalty_points": int(completed_spend // 100),
+                "referral_code": f"EE-REF-{user_id:04d}",
             },
             "recent_bookings": [b.to_dict() for b in bookings[:5]],
             "recent_notifications": [n.to_dict() for n in recent_notifs],
@@ -282,6 +287,111 @@ def add_event_expense(event_id):
     db.session.add(exp)
     db.session.commit()
     return jsonify({"expense": exp.to_dict()}), 201
+
+
+@customer_bp.post("/events/<int:event_id>/smart-plan")
+@role_required(UserRole.CUSTOMER)
+def generate_smart_plan(event_id):
+    user_id = int(get_jwt_identity())
+    ev = Event.query.filter_by(id=event_id, customer_id=user_id).first_or_404()
+
+    templates = {
+        "Marriage": [
+            "Book Marriage Hall & Mandap",
+            "Finalize Catering Menu & Tasting",
+            "Book Floral & Stage Decoration",
+            "Hire Candid Photographer & Videographer",
+            "Book Bridal Makeup & Hairstyling",
+            "Send Digital Invitations & Track RSVPs",
+            "Confirm Chairs, Tables & Generator Rentals",
+        ],
+        "Birthday": [
+            "Book Party Venue / Lawn",
+            "Order Custom Cake & Snacks Catering",
+            "Arrange Balloon & Theme Decoration",
+            "Book DJ / Sound System",
+            "Prepare Return Gifts for Guests",
+        ],
+        "Corporate Events": [
+            "Reserve Conference Hall & Seating",
+            "Confirm Projector, Screen & Microphones",
+            "Arrange Tea/Lunch Catering",
+            "Coordinate Event Management Desk & Badges",
+        ],
+    }
+    tasks_to_add = templates.get(
+        ev.event_type,
+        [
+            f"Shortlist Venue for {ev.event_type}",
+            "Book Catering & Refreshments",
+            "Confirm Decoration & Lighting",
+            "Arrange Photography & Sound Equipment",
+            "Send Invitations & Finalize Guest Count",
+        ],
+    )
+    existing_titles = {t.title for t in ev.tasks}
+    for title in tasks_to_add:
+        if title not in existing_titles:
+            db.session.add(EventTask(event_id=ev.id, title=title))
+    db.session.commit()
+
+    budget = ev.total_budget or 0
+    budget_split = [
+        {"category": "Venue & Rentals", "percent": 30, "recommended": round(budget * 0.30, 2)},
+        {"category": "Catering & Food", "percent": 35, "recommended": round(budget * 0.35, 2)},
+        {"category": "Decoration & Lighting", "percent": 15, "recommended": round(budget * 0.15, 2)},
+        {"category": "Photo, Video & Music", "percent": 12, "recommended": round(budget * 0.12, 2)},
+        {"category": "Contingency Buffer", "percent": 8, "recommended": round(budget * 0.08, 2)},
+    ]
+    return jsonify({"event": ev.to_dict(), "budget_recommendations": budget_split})
+
+
+@customer_bp.post("/events/<int:event_id>/guests")
+@role_required(UserRole.CUSTOMER)
+def add_event_guest(event_id):
+    user_id = int(get_jwt_identity())
+    ev = Event.query.filter_by(id=event_id, customer_id=user_id).first_or_404()
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "Guest name is required."}), 400
+    status = (data.get("rsvp_status") or "INVITED").upper()
+    if status not in ("INVITED", "CONFIRMED", "DECLINED"):
+        status = "INVITED"
+    guest = EventGuest(
+        event_id=ev.id,
+        name=name,
+        contact=(data.get("contact") or "").strip() or None,
+        rsvp_status=status,
+    )
+    db.session.add(guest)
+    db.session.commit()
+    return jsonify({"guest": guest.to_dict()}), 201
+
+
+@customer_bp.patch("/events/<int:event_id>/guests/<int:guest_id>")
+@role_required(UserRole.CUSTOMER)
+def update_event_guest(event_id, guest_id):
+    user_id = int(get_jwt_identity())
+    ev = Event.query.filter_by(id=event_id, customer_id=user_id).first_or_404()
+    guest = EventGuest.query.filter_by(id=guest_id, event_id=ev.id).first_or_404()
+    data = request.get_json(silent=True) or {}
+    status = (data.get("rsvp_status") or "").upper()
+    if status in ("INVITED", "CONFIRMED", "DECLINED"):
+        guest.rsvp_status = status
+    db.session.commit()
+    return jsonify({"guest": guest.to_dict()})
+
+
+@customer_bp.delete("/events/<int:event_id>/guests/<int:guest_id>")
+@role_required(UserRole.CUSTOMER)
+def delete_event_guest(event_id, guest_id):
+    user_id = int(get_jwt_identity())
+    ev = Event.query.filter_by(id=event_id, customer_id=user_id).first_or_404()
+    guest = EventGuest.query.filter_by(id=guest_id, event_id=ev.id).first_or_404()
+    db.session.delete(guest)
+    db.session.commit()
+    return jsonify({"message": "Guest removed."})
 
 
 # --- Cart & Wishlist ---

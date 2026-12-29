@@ -20,7 +20,7 @@ from app.models.catalog import (
     Inventory,
     Availability,
 )
-from app.models.event import Event, EventTask, EventExpense
+from app.models.event import Event, EventTask, EventExpense, EventGuest
 from app.models.booking import (
     Booking,
     BookingStatus,
@@ -63,6 +63,7 @@ __all__ = [
     "Event",
     "EventTask",
     "EventExpense",
+    "EventGuest",
     "Booking",
     "BookingStatus",
     "BookingItem",

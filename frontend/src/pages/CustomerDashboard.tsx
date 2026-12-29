@@ -17,6 +17,7 @@ import {
   User,
   Wallet,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import api from '../services/api';
 import { DashboardShell, NavItem } from '../components/DashboardShell';
 import { StatusBadge } from '../components/StatusBadge';
@@ -50,19 +51,29 @@ const CustomerOverview: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
         {[
           { label: 'Active Bookings', val: data.stats.active_bookings },
           { label: 'Pending Requests', val: data.stats.pending_requests },
           { label: 'Completed Bookings', val: data.stats.completed_bookings },
           { label: 'Wishlist Items', val: data.stats.wishlist_count },
           { label: 'Unread Notifications', val: data.stats.unread_notifications },
+          { label: 'Loyalty Points', val: `${data.stats.loyalty_points ?? 0} pts` },
         ].map((s) => (
           <div key={s.label} className="card p-4">
             <p className="text-xs font-medium text-slate-500">{s.label}</p>
             <p className="mt-1 text-2xl font-extrabold text-slate-900">{s.val}</p>
           </div>
         ))}
+      </div>
+
+      <div className="card flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-brand-50 to-amber-50 p-4 border-brand-200">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Rewards &amp; Referrals</p>
+          <p className="text-sm font-semibold text-slate-900">
+            Earn 1 Loyalty Point per &#8377;100 on completed bookings. Share your referral code: <span className="rounded bg-white px-2 py-0.5 font-mono text-brand-700 border border-brand-200">{data.stats.referral_code}</span>
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -241,13 +252,28 @@ const CustomerBookings: React.FC = () => {
             </div>
 
             <div className="rounded-xl bg-slate-50 p-4 text-xs space-y-1.5">
-              <p className="font-bold text-slate-800">Status Timeline</p>
-              {(selected.history || []).map((h: any) => (
-                <div key={h.id} className="flex justify-between">
-                  <span><strong>{h.to_status}</strong>{h.note ? ` — ${h.note}` : ''}</span>
-                  <span className="text-slate-400">{new Date(h.created_at).toLocaleDateString()}</span>
+              <p className="font-bold text-slate-800">Status Timeline &amp; QR Check-In Pass</p>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="rounded-lg bg-white p-2 border border-slate-200">
+                  <QRCodeSVG
+                    value={JSON.stringify({
+                      code: selected.booking_code,
+                      status: selected.status,
+                      date: selected.event_date,
+                      vendor: selected.vendor_name,
+                    })}
+                    size={84}
+                  />
                 </div>
-              ))}
+                <div className="flex-1 space-y-1">
+                  {(selected.history || []).map((h: any) => (
+                    <div key={h.id} className="flex justify-between">
+                      <span><strong>{h.to_status}</strong>{h.note ? ` — ${h.note}` : ''}</span>
+                      <span className="text-slate-400">{new Date(h.created_at).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -271,6 +297,9 @@ const CustomerEventsPlanner: React.FC = () => {
   const [form, setForm] = useState({ name: '', event_type: 'Marriage', event_date: '', location: '', guest_count: 100, total_budget: 100000 });
   const [taskInputs, setTaskInputs] = useState<Record<number, string>>({});
   const [expInputs, setExpInputs] = useState<Record<number, { title: string; amount: string }>>({});
+  const [guestInputs, setGuestInputs] = useState<Record<number, { name: string; contact: string }>>({});
+  const [budgetSplits, setBudgetSplits] = useState<Record<number, any[]>>({});
+  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const load = () => api.get('/customer/events').then((r) => setEvents(r.data.events));
   useEffect(() => { load(); }, []);
@@ -298,19 +327,50 @@ const CustomerEventsPlanner: React.FC = () => {
       </div>
 
       {events.map((ev) => (
-        <div key={ev.id} className="card p-6 space-y-4">
+        <div key={ev.id} className="card p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xl font-bold text-slate-900">{ev.name}</h3>
               <p className="text-xs text-slate-500">{ev.event_type} · {ev.event_date} · {ev.location} · {ev.guest_count} Guests</p>
             </div>
-            <div className="text-right text-xs">
-              <p className="font-bold text-slate-900">Budget: &#8377;{ev.total_budget} | Spent: &#8377;{ev.spent_amount}</p>
-              <p className="text-emerald-700 font-semibold">Remaining: &#8377;{ev.remaining_budget}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await api.post(`/customer/events/${ev.id}/smart-plan`);
+                  setBudgetSplits({ ...budgetSplits, [ev.id]: res.data.budget_recommendations });
+                  load();
+                }}
+                className="btn-secondary text-xs"
+              >
+                Generate Smart Checklist &amp; Budget Split
+              </button>
+              <div className="text-right text-xs">
+                <p className="font-bold text-slate-900">Budget: &#8377;{ev.total_budget} | Spent: &#8377;{ev.spent_amount}</p>
+                <p className="text-emerald-700 font-semibold">Remaining: &#8377;{ev.remaining_budget}</p>
+              </div>
             </div>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full bg-brand-600 transition-all" style={{ width: `${ev.progress_percent}%` }} />
+          </div>
+
+          {budgetSplits[ev.id] && (
+            <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-4 text-xs">
+              <p className="font-bold text-brand-800 mb-2">Recommended Budget Allocation (Smart Template)</p>
+              <div className="grid gap-2 sm:grid-cols-5">
+                {budgetSplits[ev.id].map((b: any) => (
+                  <div key={b.category} className="rounded-lg bg-white p-2.5 border border-brand-100">
+                    <p className="font-semibold text-slate-700">{b.category}</p>
+                    <p className="font-bold text-brand-700">&#8377;{b.recommended.toLocaleString()} ({b.percent}%)</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-6 md:grid-cols-3">
             <div>
               <h4 className="text-sm font-bold text-slate-800">Checklist ({ev.completed_tasks}/{ev.total_tasks})</h4>
               <div className="mt-2 space-y-1.5">
@@ -386,6 +446,69 @@ const CustomerEventsPlanner: React.FC = () => {
                   className="btn-secondary"
                 >
                   Add
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-bold text-slate-800">Guests &amp; Digital Invite ({(ev.guests || []).length})</h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const inviteText = `You are invited to ${ev.name} (${ev.event_type}) on ${ev.event_date} at ${ev.location}! Planned via EVENT EASE.`;
+                    navigator.clipboard?.writeText(inviteText);
+                    setCopiedId(ev.id);
+                  }}
+                  className="text-xs font-semibold text-brand-600 hover:underline"
+                >
+                  {copiedId === ev.id ? 'Copied Invite!' : 'Copy Digital Invite'}
+                </button>
+              </div>
+              <div className="mt-2 space-y-1.5">
+                {(ev.guests || []).map((g: any) => (
+                  <div key={g.id} className="flex items-center justify-between text-xs border-b pb-1">
+                    <span><strong>{g.name}</strong>{g.contact ? ` (${g.contact})` : ''}</span>
+                    <select
+                      value={g.rsvp_status}
+                      onChange={async (e) => {
+                        await api.patch(`/customer/events/${ev.id}/guests/${g.id}`, { rsvp_status: e.target.value });
+                        load();
+                      }}
+                      className="rounded border px-1.5 py-0.5 text-[11px]"
+                    >
+                      <option value="INVITED">INVITED</option>
+                      <option value="CONFIRMED">CONFIRMED</option>
+                      <option value="DECLINED">DECLINED</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <input
+                  placeholder="Guest Name"
+                  value={guestInputs[ev.id]?.name || ''}
+                  onChange={(e) => setGuestInputs({ ...guestInputs, [ev.id]: { ...(guestInputs[ev.id] || { contact: '' }), name: e.target.value } })}
+                  className="input-field text-xs"
+                />
+                <input
+                  placeholder="Phone / Email"
+                  value={guestInputs[ev.id]?.contact || ''}
+                  onChange={(e) => setGuestInputs({ ...guestInputs, [ev.id]: { ...(guestInputs[ev.id] || { name: '' }), contact: e.target.value } })}
+                  className="input-field text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const entry = guestInputs[ev.id];
+                    if (!entry?.name) return;
+                    await api.post(`/customer/events/${ev.id}/guests`, entry);
+                    setGuestInputs({ ...guestInputs, [ev.id]: { name: '', contact: '' } });
+                    load();
+                  }}
+                  className="btn-secondary text-xs"
+                >
+                  Invite
                 </button>
               </div>
             </div>

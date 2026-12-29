@@ -288,3 +288,43 @@ def test_vendor_can_edit_items_save_booking_and_query_ai(client, seed_core):
     ai_data = ai_resp.get_json()
     assert ai_data["mode"] == "RULE_BASED_FALLBACK"
     assert len(ai_data["suggestions"]["services"]) >= 1
+
+    # Smart event planner, guest RSVP, and loyalty points
+    ev_resp = client.post(
+        "/api/customer/events",
+        headers={"Authorization": f"Bearer {cust_token}"},
+        json={
+            "name": "Ananya Wedding",
+            "event_type": "Marriage",
+            "event_date": "2027-08-15",
+            "location": "Hyderabad",
+            "guest_count": 250,
+            "total_budget": 500000,
+        },
+    )
+    assert ev_resp.status_code == 201
+    ev_id = ev_resp.get_json()["event"]["id"]
+
+    smart_resp = client.post(
+        f"/api/customer/events/{ev_id}/smart-plan",
+        headers={"Authorization": f"Bearer {cust_token}"},
+    )
+    assert smart_resp.status_code == 200
+    assert len(smart_resp.get_json()["event"]["tasks"]) >= 5
+    assert len(smart_resp.get_json()["budget_recommendations"]) == 5
+
+    guest_resp = client.post(
+        f"/api/customer/events/{ev_id}/guests",
+        headers={"Authorization": f"Bearer {cust_token}"},
+        json={"name": "Rahul Sharma", "contact": "9999999999"},
+    )
+    assert guest_resp.status_code == 201
+    guest_id = guest_resp.get_json()["guest"]["id"]
+
+    rsvp_resp = client.patch(
+        f"/api/customer/events/{ev_id}/guests/{guest_id}",
+        headers={"Authorization": f"Bearer {cust_token}"},
+        json={"rsvp_status": "CONFIRMED"},
+    )
+    assert rsvp_resp.status_code == 200
+    assert rsvp_resp.get_json()["guest"]["rsvp_status"] == "CONFIRMED"
