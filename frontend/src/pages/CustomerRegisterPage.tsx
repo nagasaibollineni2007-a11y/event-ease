@@ -37,7 +37,7 @@ export const CustomerRegisterPage: React.FC = () => {
       setMessage(res.data.message);
       setStep('OTP');
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Registration failed.');
+      setError(err.response?.data?.error || err.message || 'Registration failed.');
     } finally {
       setLoading(false);
     }

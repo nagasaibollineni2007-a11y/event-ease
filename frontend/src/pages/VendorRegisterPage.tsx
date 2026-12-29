@@ -39,7 +39,7 @@ export const VendorRegisterPage: React.FC = () => {
       }
       setStep('OTP');
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Vendor registration failed.');
+      setError(err.response?.data?.error || err.message || 'Vendor registration failed.');
     } finally {
       setLoading(false);
     }
