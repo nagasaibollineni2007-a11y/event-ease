@@ -22,6 +22,7 @@ import api from '../services/api';
 import { DashboardShell, NavItem } from '../components/DashboardShell';
 import { StatusBadge } from '../components/StatusBadge';
 import { MessagesPanel, SupportTicketsPanel } from '../components/SharedPanels';
+import { PasswordInput } from '../components/PasswordInput';
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard Overview', path: '/customer', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -804,9 +805,9 @@ const CustomerProfileAndAddresses: React.FC<{ mode: 'profile' | 'addresses' }> =
           <h2 className="text-lg font-bold">Change Password</h2>
           {pwdErr && <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{pwdErr}</div>}
           {pwdMsg && <div className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700">{pwdMsg}</div>}
-          <input type="password" required placeholder="Current Password" value={pwdForm.current_password} onChange={(e) => setPwdForm({ ...pwdForm, current_password: e.target.value })} className="input-field" />
-          <input type="password" required placeholder="New Password" value={pwdForm.new_password} onChange={(e) => setPwdForm({ ...pwdForm, new_password: e.target.value })} className="input-field" />
-          <input type="password" required placeholder="Confirm New Password" value={pwdForm.confirm_password} onChange={(e) => setPwdForm({ ...pwdForm, confirm_password: e.target.value })} className="input-field" />
+          <PasswordInput required placeholder="Current Password" value={pwdForm.current_password} onChange={(e) => setPwdForm({ ...pwdForm, current_password: e.target.value })} />
+          <PasswordInput required placeholder="New Password" value={pwdForm.new_password} onChange={(e) => setPwdForm({ ...pwdForm, new_password: e.target.value })} />
+          <PasswordInput required placeholder="Confirm New Password" value={pwdForm.confirm_password} onChange={(e) => setPwdForm({ ...pwdForm, confirm_password: e.target.value })} />
           <button type="submit" className="btn-secondary">Update Password</button>
         </form>
       </div>

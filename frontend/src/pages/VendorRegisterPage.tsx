@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { Navbar } from '../components/Navbar';
+import { PasswordInput } from '../components/PasswordInput';
 
 export const VendorRegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -91,11 +92,11 @@ export const VendorRegisterPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Password</label>
-                <input type="password" required className="input-field mt-1" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                <PasswordInput required className="mt-1" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Confirm Password</label>
-                <input type="password" required className="input-field mt-1" value={form.confirm_password} onChange={(e) => setForm({ ...form, confirm_password: e.target.value })} />
+                <PasswordInput required className="mt-1" value={form.confirm_password} onChange={(e) => setForm({ ...form, confirm_password: e.target.value })} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Business Category</label>

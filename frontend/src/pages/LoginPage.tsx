@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Navbar } from '../components/Navbar';
+import { PasswordInput } from '../components/PasswordInput';
 
 export const LoginPage: React.FC = () => {
   const { login, getDashboardPath } = useAuth();
@@ -54,12 +55,11 @@ export const LoginPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700">Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="input-field mt-1"
+                className="mt-1"
                 placeholder="••••••••"
               />
             </div>

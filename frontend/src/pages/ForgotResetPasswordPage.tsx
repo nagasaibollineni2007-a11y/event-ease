@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { Navbar } from '../components/Navbar';
+import { PasswordInput } from '../components/PasswordInput';
 
 export const ForgotResetPasswordPage: React.FC = () => {
   const [step, setStep] = useState<'FORGOT' | 'RESET' | 'DONE'>('FORGOT');
@@ -70,11 +71,11 @@ export const ForgotResetPasswordPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">New Password</label>
-                <input type="password" required className="input-field mt-1" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                <PasswordInput required className="mt-1" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Confirm Password</label>
-                <input type="password" required className="input-field mt-1" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                <PasswordInput required className="mt-1" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
               </div>
               <button type="submit" className="btn-primary w-full">Reset Password</button>
             </form>
